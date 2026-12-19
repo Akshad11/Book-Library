@@ -1,0 +1,84 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  admin
+  staff
+}
+
+enum BookStatus {
+  Available
+  Issued
+  Lost
+}
+
+model User {
+  id           String        @id @default(cuid())
+  name         String
+  email        String        @unique
+  passwordHash String        @map("password_hash")
+  role         UserRole      @default(staff)
+  createdAt    DateTime      @default(now()) @map("created_at")
+  transactions Transaction[] @relation("HandledTransactions")
+
+  @@map("users")
+}
+
+model Book {
+  id            String        @id @default(cuid())
+  title         String
+  author        String
+  isbn          String
+  rfidUid       String        @unique @map("rfid_uid")
+  barcode       String        @unique
+  status        BookStatus    @default(Available)
+  shelfLocation String        @map("shelf_location")
+  updatedAt     DateTime      @updatedAt @map("updated_at")
+  transactions  Transaction[]
+
+  @@index([title])
+  @@index([isbn])
+  @@index([status])
+  @@index([shelfLocation])
+  @@map("books")
+}
+
+model Member {
+  id           String        @id @default(cuid())
+  name         String
+  cardUid      String        @unique @map("card_uid")
+  phone        String
+  email        String        @unique
+  active       Boolean       @default(true)
+  createdAt    DateTime      @default(now()) @map("created_at")
+  transactions Transaction[]
+
+  @@index([name])
+  @@map("members")
+}
+
+model Transaction {
+  id              String    @id @default(cuid())
+  bookId          String    @map("book_id")
+  memberId        String    @map("member_id")
+  issuedAt        DateTime  @default(now()) @map("issued_at")
+  dueAt           DateTime  @map("due_at")
+  returnedAt      DateTime? @map("returned_at")
+  handledByUserId String    @map("handled_by_user_id")
+
+  book          Book   @relation(fields: [bookId], references: [id], onDelete: Restrict)
+  member        Member @relation(fields: [memberId], references: [id], onDelete: Restrict)
+  handledByUser User   @relation("HandledTransactions", fields: [handledByUserId], references: [id], onDelete: Restrict)
+
+  @@index([bookId])
+  @@index([memberId])
+  @@index([returnedAt])
+  @@index([dueAt])
+  @@map("transactions")
+}
